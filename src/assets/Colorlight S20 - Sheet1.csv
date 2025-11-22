@@ -1,0 +1,35 @@
+Property Name,Command,Response
+"vername, serialno,
+model,
+up,
+mem.total,
+mem.free,
+storage.total,
+storage.free,        ""
+name,
+path,
+source",GET /api/info.json,"{
+	""info"": {
+		""vername"": ""1.69.7"",
+		""serialno"": ""CLCA35001234"",
+		""model"": ""a35"",
+		""up"": 2844898,
+		""mem"": {
+			""total"": 999710720,
+			""free"": 704487424
+		},
+		""storage"": {
+			""total"": 4487905280,
+			""free"": 4247740416
+		},
+		""playing"": {
+			""name"": ""Playlist3324.vsn"",
+			""path"": ""/mnt/sdcard/Android/data/com.color.home/files/Ftp/program"",
+			""source"": ""lan""
+		}
+	}
+}"
+"name, leddescription	",GET /api/terminal.json,"{
+	""name"": ""Terminal1234"",
+	""leddescription"": """"
+}"
