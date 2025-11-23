@@ -7,37 +7,134 @@ export default function ChatBot({ config, setMessages, messages }) {
   const [isLoading, setIsLoading] = useState(false);
   const chatRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const [isDialogBoxOpen, setDialogBoxOpen] = useState(false);
+  
 
   useEffect(() => {}, [messages]);
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!input.trim() || !chatRef.current || isLoading) return;
+    var userMsg = {
+      role: "user",
+      thread_id: messages[messages.length - 1].thread_id,
+      text: input,
+      feedback_action: messages[messages.length - 1].feedback_action
+    }
+    setMessages([...messages, userMsg]);
+    if(messages[messages.length - 1].feedback_action == "Revise the code of command class"){
+      // TODO : implement the logic to revise command class
+      var payload = {
+        model_type: config.model_type,
+        feedback_action: "revise_command",
+        thread_id: messages[messages.length - 1].thread_id,
+        feedback_prompt: input
+      }
 
-    const userMessage = input;
-    setInput('');
-    setMessages(prev => [...prev, { role: 'user', text: userMessage }]);
-    setIsLoading(true);
+      await invokeAgentAsync(payload, "revise_command", async (resp) => {
+        var message = {
+          role: "model",
+          thread_id: messages[messages.length - 1].thread_id,
+          text: resp.data.result.__interrupt__[0].value.Code,
+          feedback_action: messages[messages.length - 1].feedback_action,
+          status: 'pending'
+        };
+        console.log("Revising command code.");
+        setMessages([...messages, message]);
+      });
+    }
+    else if(messages[messages.length - 1].feedback_action == "Revise the code of get set command classes"){
+      // TODO : implement the logic to revise get set command class
+      var payload = {
+        model_type: config.model_type,
+        feedback_action: "revise_get_set_command",
+        thread_id: messages[messages.length - 1].thread_id,
+        feedback_prompt: input
+      }
 
-    try {
-      const response = await chatRef.current.sendMessage({ message: userMessage });
-      setMessages(prev => [...prev, { role: 'model', text: response.text, status: 'pending' }]);
-    } catch (error) {
-      console.error("Chat error:", error);
-      setMessages(prev => [...prev, { role: 'model', text: "Error: Failed to get response from Gemini.", status: 'error' }]);
-    } finally {
-      setIsLoading(false);
+      await invokeAgentAsync(payload, "revise_get_set_command", async (resp) => {
+        var message = {
+          role: "model",
+          thread_id: messages[messages.length - 1].thread_id,
+          text: resp.data.result.__interrupt__[0].value.Code,
+          feedback_action: messages[messages.length - 1].feedback_action,
+          status: 'pending'
+        };
+        console.log("Revising command code.");
+        setMessages([...messages, message]);
+      });
+    }
+    setInput("");
+    setDialogBoxOpen(false);
+  };
+
+  const handleDecision = async (index, decision) => {
+    if(decision == 'accepted'){
+      setDialogBoxOpen(false);
+      // TODO: implement logic to resume code generation process.
+      var lastIndex = messages.length -1;
+      var updatedMessages = [...messages.slice(0, lastIndex), {
+        ...messages[lastIndex],
+        status: 'accepted'
+      }];
+      console.log(updatedMessages);
+      if(messages[messages.length - 1].feedback_action == "Revise the code of command class")
+      {
+        // TODO : implement the logic to revise command class
+        var payload = {
+          thread_id: messages[messages.length - 1].thread_id,
+          feedback_action: "approved_command",
+          model_type: config.model_type
+        };
+        await invokeAgentAsync(payload, "approved_command", async(resp) => {
+          // console.log(`Response obtained for approved command class is : ${resp}`);
+          var message = {
+            thread_id : resp.data.thread_id,
+            role: 'model',
+            status: "pending",
+            text: resp.data.result.__interrupt__[0].value.Code,
+            feedback_action: resp.data.result.__interrupt__[0].value.Task
+          }
+          console.log(messages);
+          setMessages([...updatedMessages, message]);
+          // setMessages([...messages, message]);
+        });
+      }
+      else if(messages[messages.length - 1].feedback_action == "Revise the code of get set command classes"){
+        // TODO : implement the logic to revise get set command class
+        var payload = {
+          thread_id: messages[messages.length - 1].thread_id,
+          feedback_action: "approved_get_set_command",
+          model_type: config.model_type
+        };
+        await invokeAgentAsync(payload, "approved_get_set_command", async(resp) => {
+          console.log(`Response obtained for approved get/set command class is : ${resp}`);
+          var message = {
+            thread_id : resp.data.thread_id,
+            role: 'model',
+            status: "accepted",
+            text: resp.data.result.device_info_api_code,
+            feedback_action: resp.data.feedback_action
+          }
+          setMessages([...updatedMessages, message]);
+          // setMessages([...messages, message]);
+        });
+      }
+    }
+    else if(decision == 'revise'){
+      setDialogBoxOpen(true);
     }
   };
 
-  const handleDecision = (index, decision) => {
-    setMessages(prev => prev.map((msg, i) => {
-      if (i === index) {
-        return { ...msg, status: decision };
-      }
-      return msg;
-    }));
-  };
+  const invokeAgentAsync = async (config, operationName, successCallBackAsync) => {
+    console.warn(config)
+    return await axios.post(`http://${process.env.REACT_APP_AGENT_URL}/resume`, config).then(async (resp) => {
+      await successCallBackAsync(resp);
+    })
+    .catch((er) => {
+      console.log(`Error occurred while executing the operation ${operationName} : ${er}`);
+    });
+
+  }
 
   return (
     <div className="flex flex-col h-full bg-slate-950">
@@ -69,14 +166,14 @@ export default function ChatBot({ config, setMessages, messages }) {
                   {msg.status === 'pending' ? (
                     <>
                       <button 
-                        onClick={() => handleDecision(index, 'accepted')}
+                        onClick={(e) => handleDecision(index, 'accepted')}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-xs font-medium rounded border border-emerald-500/20 transition-all"
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                         Accept
                       </button>
                       <button 
-                        onClick={() => handleDecision(index, 'rejected')}
+                        onClick={() => handleDecision(index, 'revise')}
                         className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-medium rounded border border-red-500/20 transition-all"
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -117,9 +214,10 @@ export default function ChatBot({ config, setMessages, messages }) {
 
       {/* Input Area */}
       <div className="p-4 bg-slate-900 border-t border-slate-800">
-        <form onSubmit={handleSend} className="relative flex gap-2 items-end max-w-4xl mx-auto">
+        <form onSubmit={async () => await handleSend()} className="relative flex gap-2 items-end max-w-4xl mx-auto">
           <div className="relative flex-1">
              <textarea
+              disabled={isDialogBoxOpen}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
@@ -136,7 +234,7 @@ export default function ChatBot({ config, setMessages, messages }) {
           </div>
           <button
             type="submit"
-            disabled={isLoading || !input.trim()}
+            disabled={isDialogBoxOpen || !input.trim()}
             className="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-700 disabled:text-slate-500 text-white p-3 rounded-xl transition-colors flex-shrink-0 shadow-lg"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>

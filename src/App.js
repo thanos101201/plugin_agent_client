@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ConfigForm from './Components/ConfigForm.js';
 import ChatBot from './Components/ChatBot.js';
 import axios from 'axios';
@@ -7,7 +7,7 @@ export default function App() {
   // Central state for the configuration form
   const [config, setConfig] = useState({
     class_name: "command_code",
-    protocol_name: 'HTTP',
+    protocol_name: 'Http',
     code: "",
     model_type: 'http_json',
     command_desc: '',
@@ -19,6 +19,7 @@ export default function App() {
   // Used to reset the chat when configuration is applied
   const [chatSessionId, setChatSessionId] = useState(0);
   const [messages, setMessages] = useState([]);
+  useEffect(() => {}, [messages]);
 
   const handleConfigChange = (newConfig) => {
     setConfig(newConfig);
@@ -38,7 +39,10 @@ export default function App() {
       if(resp.data.result.__interrupt__[0].value.Code){
         var msg = {
           role: 'model',
-          text: resp.data.result.__interrupt__[0].value.Code
+          text: resp.data.result.__interrupt__[0].value.Code,
+          feedback_action: resp.data.result.__interrupt__[0].value.Task,
+          thread_id: resp.data.thread_id,
+          status: "pending"
         }
         setMessages([msg]);
       }
