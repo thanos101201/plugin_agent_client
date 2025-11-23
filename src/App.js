@@ -34,6 +34,8 @@ export default function App() {
   //   "get_set_command_desc":"Implement property command classes."
   // }
   const generateCode = async () => {
+    var getKeyValPair = concatKeyValPair();
+    config.get_set_command_desc = `${config.get_set_command_desc} | ${getKeyValPair}`;
     await axios.post(`http://${process.env.REACT_APP_AGENT_URL}/start`, config).then((resp) => {
       console.log(`Response obtained : ${resp.data.result.__interrupt__[0].value.Code}`)
       if(resp.data.result.__interrupt__[0].value.Code){
@@ -49,6 +51,17 @@ export default function App() {
     }).catch((er) => {
       console.error(`Error occurred while generating code. ${er}`);
     });
+  }
+
+  const concatKeyValPair = () => {
+    var msg = "";
+    for(var i=0;i<config.kvPairs.length; i++){
+      if(config.kvPairs[i].length == 3){
+        msg = `${msg} | ${config.kvPairs[i][1]} :- ${config.kvPairs[i][2]}`;
+      }
+    }
+
+    return msg;
   }
 
   const handleApplyConfig = async () => {
