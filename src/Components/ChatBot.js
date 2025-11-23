@@ -10,7 +10,7 @@ export default function ChatBot({ config, setMessages, messages }) {
   const [isDialogBoxOpen, setDialogBoxOpen] = useState(false);
   
 
-  useEffect(() => {}, [messages]);
+  useEffect(() => {}, [messages, isDialogBoxOpen]);
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -21,7 +21,7 @@ export default function ChatBot({ config, setMessages, messages }) {
       feedback_action: messages[messages.length - 1].feedback_action
     }
     setMessages([...messages, userMsg]);
-    if(messages[messages.length - 1].feedback_action == "Revise the code of command class"){
+    if(messages[messages.length - 1].feedback_action == "Review and Approve or Revise Command Code"){
       // TODO : implement the logic to revise command class
       var payload = {
         model_type: config.model_type,
@@ -42,7 +42,7 @@ export default function ChatBot({ config, setMessages, messages }) {
         setMessages([...messages, message]);
       });
     }
-    else if(messages[messages.length - 1].feedback_action == "Revise the code of get set command classes"){
+    else if(messages[messages.length - 1].feedback_action == "Review and Approve or Revise Get/Set Command Code"){
       // TODO : implement the logic to revise get set command class
       var payload = {
         model_type: config.model_type,
@@ -77,7 +77,7 @@ export default function ChatBot({ config, setMessages, messages }) {
         status: 'accepted'
       }];
       console.log(updatedMessages);
-      if(messages[messages.length - 1].feedback_action == "Revise the code of command class")
+      if(messages[messages.length - 1].feedback_action == "Review and Approve or Revise Command Code")
       {
         // TODO : implement the logic to revise command class
         var payload = {
@@ -99,7 +99,7 @@ export default function ChatBot({ config, setMessages, messages }) {
           // setMessages([...messages, message]);
         });
       }
-      else if(messages[messages.length - 1].feedback_action == "Revise the code of get set command classes"){
+      else if(messages[messages.length - 1].feedback_action == "Review and Approve or Revise Get/Set Command Code"){
         // TODO : implement the logic to revise get set command class
         var payload = {
           thread_id: messages[messages.length - 1].thread_id,
@@ -214,10 +214,10 @@ export default function ChatBot({ config, setMessages, messages }) {
 
       {/* Input Area */}
       <div className="p-4 bg-slate-900 border-t border-slate-800">
-        <form onSubmit={async () => await handleSend()} className="relative flex gap-2 items-end max-w-4xl mx-auto">
+        <form className="relative flex gap-2 items-end max-w-4xl mx-auto">
           <div className="relative flex-1">
              <textarea
-              disabled={isDialogBoxOpen}
+              disabled={!isDialogBoxOpen}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
@@ -233,8 +233,9 @@ export default function ChatBot({ config, setMessages, messages }) {
             />
           </div>
           <button
+            onClick={async (e) => await handleSend(e)}
             type="submit"
-            disabled={isDialogBoxOpen || !input.trim()}
+            disabled={!isDialogBoxOpen || !input.trim()}
             className="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-700 disabled:text-slate-500 text-white p-3 rounded-xl transition-colors flex-shrink-0 shadow-lg"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
